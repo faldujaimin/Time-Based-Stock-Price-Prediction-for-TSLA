@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Stock Intelligence Dashboard</title>
+    <!-- Premium Fonts & Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <!-- Interactive Charting (Chart.js) -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <div class="dashboard-container">
+        
+        <!-- Premium Header Bar -->
+        <header>
+            <div class="brand-section">
+                <div class="brand-logo">
+                    <i class="fa-solid fa-chart-line-up"></i>
+                </div>
+                <div class="brand-title">
+                    <h1>AI Stock Intelligence</h1>
+                    <p>Advanced Machine Learning Price Forecasting & Technical Analysis</p>
+                </div>
+            </div>
+            <div style="display: flex; align-items: center; gap: 12px;">
+                {% if result %}
+                    <span class="ticker-badge">
+                        <i class="fa-solid fa-tag"></i> {{ result.ticker_name }}
+                    </span>
+                {% endif %}
+                <span class="ticker-badge" style="background: rgba(139, 92, 246, 0.15); color: var(--accent-purple); border-color: rgba(139, 92, 246, 0.3);">
+                    <i class="fa-solid fa-clock"></i> <span id="current-time"></span>
+                </span>
+            </div>
+        </header>
+
+        <!-- Error Notification banner -->
+        {% if error %}
+            <div class="alert">
+                <i class="fa-solid fa-triangle-exclamation"></i>
+                <div>
+                    <strong>System Alert:</strong> {{ error }}
+                </div>
+            </div>
+        {% endif %}
+
+        <!-- Dashboard Grid System -->
+        <div class="dashboard-grid">
+            
+            <!-- Left Side: Control SideBar -->
+            <div class="control-sidebar">
+                
+                <!-- Input Source Panel -->
+                <div class="card">
+                    <div class="card-title">
+                        <i class="fa-solid fa-sliders"></i> Analysis Controls
+                    </div>
+                    
+                    <!-- Tabs for search/upload -->
+                    <div class="tabs-header">
+                        <button type="button" class="tab-btn {% if active_tab == 'ticker' %}active{% endif %}" onclick="switchTab('ticker-tab', 'upload-tab', this)">
+                            <i class="fa-solid fa-magnifying-glass"></i> Live Search
+                        </button>
+                        <button type="button" class="tab-btn {% if active_tab == 'upload' %}active{% endif %}" onclick="switchTab('upload-tab', 'ticker-tab', this)">
+                            <i class="fa-solid fa-file-csv"></i> CSV Upload
+                        </button>
+                    </div>
+
+                    <!-- Live search panel -->
+                    <div id="ticker-tab" style="display: {% if active_tab == 'ticker' %}block{% else %}none{% endif %};">
+                        <form method="POST">
+                            <input type="hidden" name="action_type" value="ticker">
+                            <div class="form-group">
+                                <label for="ticker">Stock Ticker Symbol</label>
+                                <input type="text" class="input-style" id="ticker" name="ticker" value="{{ ticker_val }}" placeholder="e.g. TSLA, AAPL, MSFT, RELIANCE.NS" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="model-ticker">Forecasting ML Model</label>
+                                <select class="input-style" id="model-ticker" name="model">
+                                    <option value="random_forest.pkl" {% if selected_model == 'random_forest.pkl' %}selected{% endif %}>Random Forest Regressor</option>
+                                    <option value="linear_regression.pkl" {% if selected_model == 'linear_regression.pkl' %}selected{% endif %}>Linear Regression</option>
+                                    <option value="decision_tree.pkl" {% if selected_model == 'decision_tree.pkl' %}selected{% endif %}>Decision Tree Regressor</option>
+                                </select>
+                            </div>
+                            <button type="submit" class="btn-primary">
+                                <i class="fa-solid fa-bolt"></i> Generate Intelligence
+                            </button>
+                        </form>
+                    </div>
+
+                    <!-- Upload file panel -->
+                    <div id="upload-tab" style="display: {% if active_tab == 'upload' %}block{% else %}none{% endif %};">
+                        <form method="POST" enctype="multipart/form-data">
+                            <input type="hidden" name="action_type" value="upload">
+                            <div class="form-group">
+                                <label for="file">Custom Dataset CSV File</label>
+                                <input type="file" class="input-style" id="file" name="file" accept=".csv" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="model-upload">Forecasting ML Model</label>
+                                <select class="input-style" id="model-upload" name="model">
+                                    <option value="random_forest.pkl" {% if selected_model == 'random_forest.pkl' %}selected{% endif %}>Random Forest Regressor</option>
+                                    <option value="linear_regression.pkl" {% if selected_model == 'linear_regression.pkl' %}selected{% endif %}>Linear Regression</option>
+                                    <option value="decision_tree.pkl" {% if selected_model == 'decision_tree.pkl' %}selected{% endif %}>Decision Tree Regressor</option>
+                                </select>
+                            </div>
+                            <button type="submit" class="btn-primary">
+                                <i class="fa-solid fa-cloud-arrow-up"></i> Upload and Analyze
+                            </button>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Technical Indicator Signal Verdict -->
+                {% if result %}
+                    <div class="card">
+                        <div class="card-title">
+                            <i class="fa-solid fa-robot"></i> AI Verdict
+                        </div>
+                        <div class="verdict-box {{ result.overall_rec.class }}">
+                            <div class="verdict-title {{ result.overall_rec.class }}">{{ result.overall_rec.action }}</div>
+                            <div class="verdict-desc">{{ result.overall_rec.desc }}</div>
+                        </div>
+                        <div style="font-size: 11px; text-align: center; color: var(--text-muted); margin-top: 8px;">
+                            Based on real-time MA10, MA50, EMA10, and RSI signals.
+                        </div>
+                    </div>
+                {% endif %}
+
+                <!-- Historical Model Benchmarks -->
+                {% if metrics %}
+                    <div class="card">
+                        <div class="card-title">
+                            <i class="fa-solid fa-graduation-cap"></i> Model Accuracy
+                        </div>
+                        <div class="table-container">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Model</th>
+                                        <th>RMSE</th>
+                                        <th>R² Score</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for m in metrics %}
+                                        <tr>
+                                            <td style="font-weight: 600;">{{ m.Model }}</td>
+                                            <td>{{ "%.2f"|format(m.RMSE) }}</td>
+                                            <td>{{ "%.4f"|format(m.R2) }}</td>
+                                        </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                {% endif %}
+            </div>
+
+            <!-- Right Side: Dashboard Core Contents -->
+            <div style="display: flex; flex-direction: column; gap: 24px;">
+                
+                <!-- Result KPI Cards -->
+                {% if result %}
+                    <div class="metrics-row">
+                        <!-- KPI 1: Last Close Price -->
+                        <div class="card metric-box">
+                            <div class="metric-icon blue">
+                                <i class="fa-solid fa-money-bill-trend-up"></i>
+                            </div>
+                            <div class="metric-details">
+                                <p>Last Recorded Close ({{ result.latest_date }})</p>
+                                <h3>${{ "%.2f"|format(result.latest_close) }}</h3>
+                            </div>
+                        </div>
+                        
+                        <!-- KPI 2: AI Next Day Forecast -->
+                        <div class="card metric-box">
+                            <div class="metric-icon purple">
+                                <i class="fa-solid fa-wand-magic-sparkles"></i>
+                            </div>
+                            <div class="metric-details">
+                                <p>AI Next Close Prediction</p>
+                                <h3>
+                                    ${{ "%.2f"|format(result.primary_prediction) }}
+                                    {% set diff = result.primary_prediction - result.latest_close %}
+                                    {% set pct = (diff / result.latest_close) * 100 %}
+                                    {% if diff >= 0 %}
+                                        <span class="pct-change up"><i class="fa-solid fa-caret-up"></i> +{{ "%.2f"|format(pct) }}%</span>
+                                    {% else %}
+                                        <span class="pct-change down"><i class="fa-solid fa-caret-down"></i> {{ "%.2f"|format(pct) }}%</span>
+                                    {% endif %}
+                                </h3>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Main Dynamic Stock Chart Card -->
+                    <div class="card">
+                        <div class="card-title" style="justify-content: space-between; flex-wrap: wrap;">
+                            <span><i class="fa-solid fa-chart-area"></i> Interactive 30-Day Trend & 7-Day Forecast Projection</span>
+                            <span style="font-size: 12px; font-weight: normal; color: var(--text-muted);">
+                                Primary Model: <strong style="color: var(--primary);">{{ result.primary_model_name }}</strong>
+                            </span>
+                        </div>
+                        <div class="chart-container">
+                            <canvas id="stockChart"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Mini side-by-side model predictions comparative layout -->
+                    <div class="card">
+                        <div class="card-title">
+                            <i class="fa-solid fa-code-compare"></i> Side-by-Side Model Predictions (Next Trading Close)
+                        </div>
+                        <div class="models-compare-grid">
+                            {% for m_name, pred_val in result.all_predictions.items() %}
+                                <div class="model-mini-card {% if m_name == result.primary_model_name %}active-model{% endif %}">
+                                    <div class="model-title">{{ m_name }}</div>
+                                    <div class="model-val">${{ "%.2f"|format(pred_val) if pred_val is number else pred_val }}</div>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <!-- Detailed Technical Indicator Matrix -->
+                    <div class="card">
+                        <div class="card-title">
+                            <i class="fa-solid fa-table-list"></i> Real-time Technical Signal Matrix
+                        </div>
+                        <div class="table-container">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Technical Indicator</th>
+                                        <th>Calculated Value</th>
+                                        <th>Condition state</th>
+                                        <th>Action signal</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for sig in result.signals %}
+                                        <tr>
+                                            <td style="font-weight: 600;">{{ sig.indicator }}</td>
+                                            <td>{{ sig.val }}</td>
+                                            <td>{{ sig.status }}</td>
+                                            <td>
+                                                <span class="badge badge-{{ sig.class }}">{{ sig.action }}</span>
+                                            </td>
+                                        </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                {% else %}
+                    <!-- Welcoming fallback screen if no result loaded -->
+                    <div class="card" style="padding: 60px 40px; text-align: center; display: flex; flex-direction: column; justify-content: center; align-items: center;">
+                        <i class="fa-solid fa-chart-line" style="font-size: 64px; color: var(--primary); margin-bottom: 24px; opacity: 0.8;"></i>
+                        <h2 style="font-size: 24px; font-weight: 700; margin-bottom: 12px;">Get Started with AI Stock Intelligence</h2>
+                        <p style="color: var(--text-muted); max-width: 500px; margin-bottom: 24px; font-size: 14px;">
+                            Select a stock ticker or upload your historical dataset to generate deep predictive technical intelligence using trained state-of-the-art machine learning models.
+                        </p>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- UI interactivity scripts -->
+    <script>
+        // Set real-time clock in dashboard header
+        function updateClock() {
+            const now = new Date();
+            document.getElementById('current-time').innerText = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        }
+        setInterval(updateClock, 1000);
+        updateClock();
+
+        // Switch live search / upload CSV tabs
+        function switchTab(showId, hideId, btn) {
+            document.getElementById(showId).style.display = 'block';
+            document.getElementById(hideId).style.display = 'none';
+            
+            // Toggle active classes
+            const buttons = btn.parentElement.querySelectorAll('.tab-btn');
+            buttons.forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+        }
+
+        // Inject dynamic Chart.js chart data securely
+        {% if result %}
+            const history = {{ result.history|tojson }};
+            const forecast = {{ result.forecast|tojson }};
+            
+            // Map and combine datasets
+            const historyLabels = history.map(item => item.date);
+            const historyPrices = history.map(item => item.close);
+            const ma10Prices = history.map(item => item.ma10);
+            const ma50Prices = history.map(item => item.ma50);
+            
+            // Pad forecast so it extends from the last history point
+            const forecastLabels = [...historyLabels, ...forecast.map(item => item.date)];
+            
+            // Historical line padded with nulls at the end
+            const paddedHistoryPrices = [...historyPrices, ...Array(forecast.length).fill(null)];
+            const paddedMa10Prices = [...ma10Prices, ...Array(forecast.length).fill(null)];
+            const paddedMa50Prices = [...ma50Prices, ...Array(forecast.length).fill(null)];
+            
+            // Forecast line padded with nulls at the beginning, starting from last historical close
+            const paddedForecastPrices = [
+                ...Array(historyPrices.length - 1).fill(null), 
+                historyPrices[historyPrices.length - 1], // Connect point
+                ...forecast.map(item => item.predicted_close)
+            ];
+
+            // Render Chart
+            const ctx = document.getElementById('stockChart').getContext('2d');
+            
+            // Create nice background gradient for historical close price area
+            const gradient = ctx.createLinearGradient(0, 0, 0, 300);
+            gradient.addColorStop(0, 'rgba(59, 130, 246, 0.3)');
+            gradient.addColorStop(1, 'rgba(59, 130, 246, 0.0)');
+
+            new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: forecastLabels,
+                    datasets: [
+                        {
+                            label: 'Historical Close ($)',
+                            data: paddedHistoryPrices,
+                            borderColor: '#3B82F6',
+                            borderWidth: 3,
+                            pointBackgroundColor: '#3B82F6',
+                            pointHoverRadius: 6,
+                            fill: true,
+                            backgroundColor: gradient,
+                            tension: 0.1
+                        },
+                        {
+                            label: '7-Day Future Forecast ($)',
+                            data: paddedForecastPrices,
+                            borderColor: '#8B5CF6',
+                            borderWidth: 3,
+                            borderDash: [6, 6],
+                            pointBackgroundColor: '#8B5CF6',
+                            pointHoverRadius: 6,
+                            fill: false,
+                            tension: 0.1
+                        },
+                        {
+                            label: 'MA (10)',
+                            data: paddedMa10Prices,
+                            borderColor: '#10B981',
+                            borderWidth: 1.5,
+                            pointRadius: 0,
+                            fill: false,
+                            tension: 0.1
+                        },
+                        {
+                            label: 'MA (50)',
+                            data: paddedMa50Prices,
+                            borderColor: '#F59E0B',
+                            borderWidth: 1.5,
+                            pointRadius: 0,
+                            fill: false,
+                            tension: 0.1
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: {
+                            grid: {
+                                color: '#1E293B',
+                                borderDash: [2, 2]
+                            },
+                            ticks: {
+                                color: '#9CA3AF',
+                                font: {
+                                    size: 11
+                                }
+                            }
+                        },
+                        y: {
+                            grid: {
+                                color: '#1E293B',
+                                borderDash: [2, 2]
+                            },
+                            ticks: {
+                                color: '#9CA3AF',
+                                font: {
+                                    size: 11
+                                }
+                            }
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            labels: {
+                                color: '#F3F4F6',
+                                font: {
+                                    family: 'Plus Jakarta Sans',
+                                    size: 12
+                                }
+                            }
+                        },
+                        tooltip: {
+                            backgroundColor: '#151D30',
+                            titleColor: '#F3F4F6',
+                            bodyColor: '#F3F4F6',
+                            borderColor: '#2D3748',
+                            borderWidth: 1,
+                            padding: 12,
+                            displayColors: true,
+                            callbacks: {
+                                label: function(context) {
+                                    let label = context.dataset.label || '';
+                                    if (label) {
+                                        label += ': ';
+                                    }
+                                    if (context.parsed.y !== null) {
+                                        label += new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(context.parsed.y);
+                                    }
+                                    return label;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        {% endif %}
+    </script>
+</body>
+</html>

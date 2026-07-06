@@ -1,0 +1,11 @@
+Model Evaluation Report
+========================
+
+Best Model based on RMSE: Linear Regression
+RMSE: 2.2947
+R2 Score: 0.9972
+
+All Scores:
+Linear Regression - MAE: 1.8502, RMSE: 2.2947, R2: 0.9972
+Decision Tree Regressor - MAE: 5.4808, RMSE: 7.7103, R2: 0.9682
+Random Forest Regressor - MAE: 4.0388, RMSE: 5.3931, R2: 0.9844
